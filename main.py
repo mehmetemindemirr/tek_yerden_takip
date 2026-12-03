@@ -11,6 +11,8 @@ from swarm_controller import SwarmController
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--sim", action="store_true", help="rclpy olmadan sahte telemetri")
+ap.add_argument("--prefix", action="append", default=[], metavar="DRONE=ÖNEK",
+                help="MAVROS topic öneki, örn. --prefix drone1=/mavros (tekrarlanabilir)")
 ap.add_argument("--host", default="0.0.0.0")
 ap.add_argument("--port", type=int, default=8000)
 args, _ = ap.parse_known_args()
@@ -50,7 +52,8 @@ async def startup():
     global loop, bridge, swarm
     loop = asyncio.get_running_loop()
     swarm = SwarmController(log)
-    bridge = SimBridge(log) if args.sim else MavrosBridge(log)
+    prefixes = dict(p.split("=", 1) for p in args.prefix if "=" in p)
+    bridge = SimBridge(log) if args.sim else MavrosBridge(log, prefixes)
     asyncio.create_task(telemetry_loop())
 
 

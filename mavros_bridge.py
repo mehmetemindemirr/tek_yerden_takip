@@ -14,7 +14,7 @@ def _blank():
 
 
 class MavrosBridge:
-    def __init__(self, log):
+    def __init__(self, log, prefixes=None):
         import rclpy
         from rclpy.node import Node
         from rclpy.executors import MultiThreadedExecutor
@@ -25,6 +25,11 @@ class MavrosBridge:
         from std_msgs.msg import Float64, UInt32
 
         self.log = log
+        # Varsayılan: /droneX/mavros. Tek drone / namespace'siz MAVROS için --prefix drone1=/mavros
+        self.prefixes = {d: f"/{d}/mavros" for d in DRONES}
+        self.prefixes.update(prefixes or {})
+        for d, p in self.prefixes.items():
+            log(f"[{d}] MAVROS öneki: {p}")
         self.R = dict(bool=CommandBool, mode=SetMode, tol=CommandTOL, long=CommandLong)
         self.lock = threading.Lock()
         self.s = {d: _blank() for d in DRONES}
@@ -37,7 +42,7 @@ class MavrosBridge:
         n = self.node = Node("yki_bridge")
         self.cli = {}
         for d in DRONES:
-            p = f"/{d}/mavros"
+            p = self.prefixes[d]
             n.create_subscription(State, f"{p}/state", lambda m, d=d: self._on_state(d, m), qos)
             n.create_subscription(NavSatFix, f"{p}/global_position/global",
                                   lambda m, d=d: self._set(d, lat=m.latitude, lon=m.longitude), qos)
