@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AHİ Sürü Kontrol</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+.b{padding:3px 9px;border-radius:5px;color:#fff;font-size:11px;font-weight:600;white-space:nowrap}
+.b:active{transform:scale(.96)}
+.bl{background:#2563eb}.or{background:#f59e0b}.gr{background:#16a34a}.rd{background:#dc2626}
+.i{border:1px solid #cbd5e1;border-radius:4px;padding:2px 4px;font-size:11px;width:58px;background:#fff}
+.pn{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px}
+.pn h3{font-size:10px;font-weight:700;color:#64748b;letter-spacing:.06em;margin-bottom:4px}
+.sk{border-style:dashed}
+.row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.hz{background:#fef3c7;color:#b45309;font-size:10px;font-weight:700;padding:1px 6px;border-radius:9px}
+.led{width:9px;height:9px;border-radius:50%;background:#94a3b8;display:inline-block}
+.off{opacity:.5}
+</style></head>
+<body class="h-screen flex flex-col overflow-hidden bg-slate-100 text-slate-800 text-xs">
+
+<div class="flex items-center gap-2 bg-white border-b px-3 py-1.5">
+  <b class="text-sm text-slate-700 mr-3">AHİ Sürü Kontrol</b>
+  <button class="b bl tab" data-t="1">Uçuş &amp; Kontrol</button>
+  <button class="b tab" style="background:#64748b" data-t="2">Kamera &amp; Log</button>
+  <button class="b tab" style="background:#64748b" data-t="3">Görev &amp; QR</button>
+  <span id="wsst" class="ml-auto text-[10px] text-slate-500">WS: bağlanıyor…</span>
+</div>
+
+<div id="v2" class="hidden flex-1 p-4 text-slate-500">Kamera &amp; Log sekmesi: ileride doldurulacak.</div>
+<div id="v3" class="hidden flex-1 p-4 text-slate-500">Görev &amp; QR sekmesi: ileride doldurulacak.</div>
+
+<div id="v1" class="flex-1 min-h-0 flex flex-col gap-2 p-2">
+  <div class="grid grid-cols-4 gap-2 flex-1 min-h-0" id="top"></div>
+
+  <div class="grid grid-cols-3 gap-2">
+    <div class="pn"><h3>HAZIRLIK</h3><div class="row">
+      <button class="b bl" onclick="cmd('all','mode',{mode:'GUIDED'})">Guided</button>
+      <button class="b bl" onclick="cmd('all','arm',{value:true})">ARM</button>
+      <button class="b or" onclick="cmd('all','arm',{value:false})">DISARM (Sürü)</button>
+      <span>Kalkış</span><input id="sw_alt" class="i" type="number" value="15"><span>m</span>
+      <button class="b bl" onclick="sv('sw_alt',10)">10</button><button class="b bl" onclick="sv('sw_alt',15)">15</button><button class="b bl" onclick="sv('sw_alt',20)">20</button>
+      <button class="b gr" onclick="cmd('all','takeoff',{alt:+gv('sw_alt')})">Kalkış (Sürü)</button>
+      <button class="b bl" onclick="cmd('all','set_alt',{alt:+gv('sw_alt')})">İrtifa Uygula</button>
+    </div></div>
+
+    <div class="pn"><h3>GÜVENLİK</h3><div class="row">
+      <button class="b rd" onclick="kill('all',this)">KILLSWITCH</button>
+      <button class="b or" onclick="cmd('all','mode',{mode:'RTL'})">RTL</button>
+      <button class="b bl" onclick="cmd('all','mode',{mode:'LAND'})">Land</button>
+      <button class="b bl" onclick="cmd('all','mode',{mode:'LOITER'})">Loiter</button>
+    </div></div>
+
+    <div class="pn sk"><h3>NOKTAYA GİT <span class="font-normal">(iskelet)</span></h3><div class="row">
+      <input id="g_lat" class="i" placeholder="LAT"><input id="g_lon" class="i" placeholder="LON"><input id="g_alt" class="i" placeholder="ALT">
+      <select id="g_f" class="i" style="width:auto"><option>Okbaşı</option><option>Çizgi</option><option>V</option></select>
+      <button class="b gr" onclick="cmd('all','goto',{lat:gv('g_lat'),lon:gv('g_lon'),alt:gv('g_alt'),formation:gv('g_f')})">Gönder (formasyonla)</button>
+      <button class="b gr" onclick="cmd('all','nav_start')">Navigasyon Başlat (otonom)</button>
+    </div></div>
+
+    <div class="pn sk"><h3>TEK DRONE GÖNDER <span class="font-normal">(iskelet)</span></h3><div class="row">
+      <select id="t_d" class="i" style="width:auto"><option value="drone1">Drone 1</option><option value="drone2">Drone 2</option><option value="drone3">Drone 3</option></select>
+      <input id="t_lat" class="i" placeholder="LAT"><input id="t_lon" class="i" placeholder="LON"><input id="t_alt" class="i" placeholder="ALT">
+      <button class="b gr" onclick="cmd(gv('t_d'),'goto_single',{lat:gv('t_lat'),lon:gv('t_lon'),alt:gv('t_alt')})">Gönder (tek)</button>
+      <button class="b bl" onclick="cmd(gv('t_d'),'set_alt',{alt:gv('t_alt')})">↑ Bu irtifaya çık</button>
+      <button class="b bl" onclick="cmd(gv('t_d'),'land_single')">İndir</button>
+    </div></div>
+
+    <div class="pn sk"><h3>FORMASYON (YERİNDE) <span class="font-normal">(iskelet)</span></h3><div class="row">
+      <span>Aralık</span><input id="f_sp" class="i" type="number" value="5"><span>m</span>
+      <button class="b bl" onclick="fm('Çizgi')">Çizgi</button><button class="b bl" onclick="fm('Okbaşı')">Okbaşı</button><button class="b bl" onclick="fm('V')">V</button>
+    </div></div>
+
+    <div class="pn sk"><h3>3B MANEVRA <span class="font-normal">(iskelet)</span></h3><div class="row">
+      <button class="b bl" onclick="cmd('all','maneuver',{yaw:-15})">↺ Sola 15°</button>
+      <button class="b bl" onclick="cmd('all','maneuver',{yaw:15})">↻ Sağa 15°</button>
+      <input id="m_y" class="i" placeholder="Yaw°"><input id="m_p" class="i" placeholder="Pitch°"><input id="m_r" class="i" placeholder="Roll°">
+      <button class="b gr" onclick="cmd('all','maneuver',{yaw:+gv('m_y')||0,pitch:+gv('m_p')||0,roll:+gv('m_r')||0})">3B Uygula</button>
+    </div></div>
+  </div>
+</div>
+
+<script>
+const D = ['drone1','drone2','drone3'];
+const $ = id => document.getElementById(id);
+const gv = id => $(id).value;
+const sv = (id,v) => $(id).value = v;
+let ws;
+function send(o){ if(ws && ws.readyState===1) ws.send(JSON.stringify(o)); }
+function cmd(target,action,p={}){ send({target,action,...p}); }
+function fm(name){ cmd('all','formation',{name,spacing:+gv('f_sp')}); }
+function kill(t,btn){               // 2 aşamalı onay (3 sn içinde tekrar bas)
+  if(btn.dataset.arm){ clearTimeout(btn._t); delete btn.dataset.arm; btn.textContent=btn.dataset.o; cmd(t,'kill',{confirm:true}); return; }
+  btn.dataset.o = btn.textContent; btn.dataset.arm = 1; btn.textContent = 'ONAYLA ⚠';
+  btn._t = setTimeout(()=>{ delete btn.dataset.arm; btn.textContent = btn.dataset.o; }, 3000);
+}
+const B = (t,c,js) => `<button class="b ${c}" onclick="${js}">${t}</button>`;
+const ROWS = [['Durum','st'],['Mod','md'],['İrtifa','alt'],['Hız','spd'],['Batarya','bat'],['GPS','gps'],['Uydu','sat'],['Heading','hdg']];
+
+const card = d => `<div id="c_${d}" class="pn flex flex-col gap-1 off">
+  <div class="flex items-center justify-between"><b class="text-sm">Drone ${d.slice(-1)}</b>
+    <span class="flex items-center gap-1.5"><span id="${d}_hz" class="hz">0 Hz</span><i id="${d}_led" class="led"></i></span></div>
+  ${ROWS.map(([l,k])=>`<div class="flex justify-between"><span class="text-slate-500">${l}</span><span id="${d}_${k}" class="font-medium">-</span></div>`).join('')}
+  <div class="row mt-1">${['Guided','Loiter','Stabilize','RTL','Land'].map(m=>B(m,'bl',`cmd('${d}','mode',{mode:'${m.toUpperCase()}'})`)).join('')}</div>
+  <div class="row">${B('ARM','bl',`cmd('${d}','arm',{value:true})`)}${B('DISARM','or',`cmd('${d}','arm',{value:false})`)}
+    <input id="${d}_ta" class="i" style="width:44px" type="number" value="10"><span>m</span>${B('Kalkış','gr',`cmd('${d}','takeoff',{alt:+gv('${d}_ta')})`)}</div>
+  <div class="row">${B('KILL','rd',`kill('${d}',this)`)}${B('RPi Reboot','bl',`fetch('/api/rpi_reboot/${d}',{method:'POST'})`)}</div>
+</div>`;
+
+$('top').innerHTML = D.map(card).join('') + `<div class="pn flex flex-col min-h-0 gap-1">
+  <h3>SANAL LİDER (SÜRÜ MERKEZİ)</h3>
+  <div id="ldr" class="font-mono text-[11px] leading-4">-</div>
+  <h3 class="mt-1">AKTİF FORMASYON</h3><div id="frm" class="text-slate-500">- (henüz komut yok)</div>
+  <div class="flex items-center justify-between mt-1"><h3 style="margin:0">CANLI LOG</h3>
+    <button class="b" style="background:#64748b" onclick="$('log').innerHTML=''">Temizle</button></div>
+  <div id="log" class="flex-1 min-h-0 overflow-y-auto bg-slate-900 text-slate-100 rounded p-1.5 font-mono text-[10px] leading-4"></div>
+</div>`;
+
+function addLog(line){
+  const el = document.createElement('div'); el.textContent = line;
+  if(/success=False|REDDEDİLDİ|HATA|KILL/.test(line)) el.style.color = '#fca5a5';
+  else if(line.includes('>>')) el.style.color = '#93c5fd';
+  const L = $('log'); L.appendChild(el);
+  while(L.childNodes.length > 400) L.removeChild(L.firstChild);
+  L.scrollTop = L.scrollHeight;
+}
+
+function render(m){
+  D.forEach(d => {
+    const s = m.drones[d], c = s.connected;
+    $('c_'+d).classList.toggle('off', !c);
+    $(d+'_led').style.background = c ? '#22c55e' : '#94a3b8';
+    $(d+'_hz').textContent = (c ? s.hz : 0) + ' Hz';
+    const st = $(d+'_st');
+    st.textContent = !c ? 'STANDBY' : s.armed ? 'ARMED' : 'DISARMED';
+    st.style.color = !c ? '#64748b' : s.armed ? '#dc2626' : '#16a34a';
+    const md = $(d+'_md'); md.textContent = c ? (s.mode||'-') : '-';
+    md.style.color = s.mode==='GUIDED' ? '#7c3aed' : '#2563eb'; md.style.fontWeight = 700;
+    const f = (v,n,u) => (c && v!=null) ? v.toFixed(n)+u : '-';
+    $(d+'_alt').textContent = f(s.alt,1,' m');
+    $(d+'_spd').textContent = f(s.speed,1,' m/s');
+    $(d+'_bat').textContent = (c && s.bat_pct!=null) ? `${s.bat_pct.toFixed(0)}% / ${(s.bat_v||0).toFixed(1)}V` : '-';
+    $(d+'_gps').textContent = (c && s.lat!=null) ? `${s.lat.toFixed(6)}, ${s.lon.toFixed(6)}` : '-';
+    $(d+'_sat').textContent = c && s.sats!=null ? s.sats : '-';
+    $(d+'_hdg').textContent = f(s.heading,0,'°');
+  });
+  const l = m.leader;
+  $('ldr').innerHTML = l ? `LAT ${l.lat.toFixed(6)}<br>LON ${l.lon.toFixed(6)}<br>ALT ${l.alt.toFixed(1)} m (${l.n} drone)` : 'aktif drone yok';
+  $('frm').textContent = m.formation || '- (henüz komut yok)';
+}
+
+function connect(){
+  ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://') + location.host + '/ws');
+  ws.onopen  = () => $('wsst').textContent = 'WS: bağlı ●';
+  ws.onclose = () => { $('wsst').textContent = 'WS: koptu, yeniden deneniyor…'; setTimeout(connect,1500); };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if(m.type==='telemetry') render(m);
+    else if(m.type==='log') addLog(m.line);
+    else if(m.type==='history') { $('log').innerHTML=''; m.lines.forEach(addLog); }
+  };
+}
+connect();
+
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => { x.classList.remove('bl'); x.style.background = '#64748b'; });
+  b.style.background = '#2563eb';
+  ['1','2','3'].forEach(n => $('v'+n).classList.toggle('hidden', n !== b.dataset.t));
+  if(b.dataset.t==='1') $('v1').classList.add('flex');
+});
+</script>
+</body></html>
