@@ -1,4 +1,4 @@
-# AHİ Sürü YKİ (Yer Kontrol İstasyonu) – Kurulum ve Kullanım Rehberi
+# SANCAK Sürü YKİ (Yer Kontrol İstasyonu) – Kurulum ve Kullanım Rehberi
 
 3 drone'u (ArduPilot + ROS 2 MAVROS) tek web arayüzünden izleyip ARM / mod / kalkış / KILL kontrollerini yaptığın modüler YKİ.
 
